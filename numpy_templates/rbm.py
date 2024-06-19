@@ -28,8 +28,8 @@ class RBM():
             **Hint: The expression of the ratio can be simplified analytically 
                     as the sigmas only differ at a single site**
         '''
-        
-        return ...
+
+        return np.exp(2*spin_value*self.b[site_index])*np.prod(2*np.cosh(new_phi)/np.cosh(old_phi)) ## not sure if the first term should have a minus sign in it, maybe..
     
     def init_phi(self,sigma):
         '''
@@ -38,18 +38,19 @@ class RBM():
             Output: (n_h,) array = phi_i        
         '''
 
-        return ...
+        return self.c+self.W.T@sigma
     
     def update_phi(self,current_phi,site_index,site_value):
-    '''
-        Update the value of phi_i after changing sigma by flipping a single spin:
-        Compute phi_i' = phi_i + 2W_ij'sigma_j' after flipping spin at index j'
-        Input: current_phi - (n_h,) array which is current value of phi_i
-                site_index - (int) index of site where spin flipped
-                site_value - (-1,1) new value of spin after flipping       
-        Output: (n_h,) array
-    '''
-    return ...
+        '''
+            Update the value of phi_i after changing sigma by flipping a single spin:
+            Compute phi_i' = phi_i + 2W_ij'sigma_j' after flipping spin at index j'
+            Input: current_phi - (n_h,) array which is current value of phi_i
+                    site_index - (int) index of site where spin flipped
+                    site_value - (-1,1) new value of spin after flipping       
+            Output: (n_h,) array
+        '''
+
+        return current_phi + 2*self.W[site_index].T*site_value
     
     def b_loggrad(self,sigma):
         '''
@@ -57,7 +58,7 @@ class RBM():
             Input: (Nsamples,n_v) array where sigmas[k,:] is the k^th spin configuration
             Output: (Nsamples,n_v) array where out[k,i] is the d(log(psi))/db_i of the k^th spin configuration
         '''
-        return ...
+        return sigma
     
     def c_loggrad(self,phis):
         '''
@@ -66,7 +67,7 @@ class RBM():
             Output: (Nsamples,n_h) array where out[k,j] is the d(log(psi))/dc_j of the k^th spin configuration
         '''
 
-        return ...
+        return np.tanh(phis)
     
     def w_loggrad(self,samples,dcs):
         '''
@@ -76,7 +77,7 @@ class RBM():
             Output: (Nsamples,n_v,n_h) array where out[k,i,j] is d(log(psi))/dw_ij for the k^th spin configuration
         '''
 
-        return ...
+        return samples*dcs
     
     def update_params(self,f_b,f_c,f_w,learning_rate):
         '''
@@ -87,4 +88,8 @@ class RBM():
                    (n_v,n_h), array where f_w[i,j] =  2/Nsamples \sum_k d(log(psi_k))/d(w_ij)*(E_k-mean(E_k))
             Updates internal RBM variables self.b, self.c and self.w
         '''
-        return ...
+        lr=learning_rate
+        self.b = self.b-lr*f_b
+        self.c = self.c-lr*f_c
+        self.w = self.w-lr*f_w
+        return None
