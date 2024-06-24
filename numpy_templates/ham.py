@@ -71,16 +71,20 @@ class rydberg_ham:
         '''
         
         result = 0
-        new_phi = update_phi(self,current_phi,i,sigma[i])
-        old_phi = init_phi(self,sigma)
+        i = 0
         
-        # we only consider sigmas that are non-equal
-        if sigma[i] != sigma_prime [i] or sigma [i+1] != sigma_prime [i+1]:
-            # only the {-sigma_x} part of the Hamiltionian contributes to the non-diagonal term
-            # the sigma|H|sigma_prime part can be computed like the multiplication of the sigma_x matrix and sigma and sigma_prime vectors, thus we get
-            result = (-sigma[i]*sigma_prime[i+1]-sigma[i+1]*sigma_prime[i]) * p_ratio(self,i,sigma[i],new_phi,old_phi) + result
-        # needs to be i+2 iteration as we are looking at 2D vector sigmas
-        i = i+1 
+        while i <= self.n_sites:
+            new_phi = update_phi(self,current_phi,i,sigma[i])
+            old_phi = init_phi(self,sigma)
+        
+            # we only consider sigmas that are non-equal
+            if sigma[i] != sigma_prime [i] or sigma [i+1] != sigma_prime [i+1]:
+                # only the {-sigma_x} part of the Hamiltionian contributes to the non-diagonal term
+                # the sigma|H|sigma_prime part can be computed like the multiplication of the sigma_x matrix and sigma and sigma_prime vectors, thus we get
+                result = (-sigma[i]*sigma_prime[i+1]-sigma[i+1]*sigma_prime[i]) * p_ratio(self,i,sigma[i],new_phi,old_phi) + result
+                
+            # needs to be i+2 iteration as we are looking at 2D vector sigmas
+            i+=2 
             
         return result
     
@@ -88,7 +92,7 @@ class rydberg_ham:
         '''
             The total energy per site, E_t = (E1+E2)/n_sites
         '''
-        return(E1_ + E2_)/self.n_sites
+        return (E1_ + E2_)/self.n_sites
     
     def o_param(self,sigmas):
         '''
@@ -97,4 +101,15 @@ class rydberg_ham:
             Input: sigmas - (n_samples,n_sites) array, sigmas[k,:] is k^th spin configuration
             Output: (nsamples,) array where out[k] = 1/(2*(n_sites-1)) \sum_{i=0}^{n_sites-1} (-1)^i(sigma_i-sigma_i+1)
         '''
-        return ...
+        
+        k = 0
+        i = 0
+        
+        while k <= n_samples :
+            out [k] = 0
+            while i <= (self.n_sites-1) :
+                out [k] = (1/(self.n_sites-1)) * ((-1)^i) * (sigmas[k,i]-sigmas[k,i+1]) + out [k]
+                i+=1
+            k+=1
+            
+        return out
