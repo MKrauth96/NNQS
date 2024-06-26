@@ -7,22 +7,25 @@ class rydberg_ham:
         self.V = V
 
     def E1(self,sigma):
-    '''
-        Compute the diagonal energy of a sample sigma, see eq. 15 of the instructions
-        It concerns the delta and V part of that Hamiltonian
-        Input: sigma - (n_sites) array = spin configuration
-        Output: E1 - (float) = <sigma|H|sigma> = E1(sigma)
-    '''
+        '''
+            Compute the diagonal energy of a sample sigma, see eq. 15 of the instructions
+            It concerns the delta and V part of that Hamiltonian
+            Input: sigma - (n_sites) array = spin configuration
+            Output: E1 - (float) = <sigma|H|sigma> = E1(sigma)
+        '''
     
-    # compute the first term: - Delta * sum(n_i)
-    term1 = - self.delta * np.sum(sigma)
+        # we want 0 and 1 values for the spin, not -1 and 1 so we switch them
+        config = (sigma + 1)/2
     
-    # compute the second term: V * sum(n_i * n_{i+1})
-    term2 = self.V * np.sum(sigma[:-1] * sigma[1:])
+        # we compute the first term: - Delta * sum(n_i)
+        term1 = - self.delta * np.sum(config)
     
-    # total diagonal energy
-    E1_ = term1 + term2
-    return E1_
+        # we compute the second term: V * sum(n_i * n_{i+1})
+        term2 = self.V * np.sum(config[:-1] * config[1:])
+    
+        # and add them up to the total diagonal energy
+        E1_ = term1 + term2
+        return E1_
     
     def new_E1(self,current_E1,site_index,sigma)
         '''
@@ -31,15 +34,8 @@ class rydberg_ham:
                    site_index - (int) index of site which was flipped
                    sigma - (n_sites) array of spin configuration *after* flipping spin
         '''
-        config = sigma
-        
-        # we flip the spin
-        #if config[site_index] == 0:
-            #config [site_index] = 1
-        #if config[site_index] == 1:
-            #config [site_index] = 0
                 
-        return current_E1 + self.local_field(site_index,config)*config[site_index]
+        return current_E1 + self.local_field(site_index,sigma)*sigma[site_index]
     
     def local_field(self,site_index,sigma):
         '''
@@ -74,17 +70,13 @@ class rydberg_ham:
         i = 0
         
         while i <= self.n_sites:
-            new_phi = model_.update_phi(self,current_phi,i,sigma[i])
-            old_phi = model_.init_phi(self,sigma)
-        
-            # we only consider sigmas that are non-equal
-            if sigma[i] != sigma_prime [i] or sigma [i+1] != sigma_prime [i+1]:
-                # only the {-sigma_x} part of the Hamiltionian contributes to the non-diagonal term
-                # the sigma|H|sigma_prime part can be computed like the multiplication of the sigma_x matrix and sigma and sigma_prime vectors, thus we get
-                result = (-sigma[i]*sigma_prime[i+1]-sigma[i+1]*sigma_prime[i]) * model_.p_ratio(self,i,sigma[i],new_phi,old_phi) + result
-                
-            # needs to be i+2 iteration as we are looking at 2D vector sigmas
-            i+=2 
+            sigma_prime = sigma
+            # we flip the spin in one place at a time
+            sigma_prime [i] *= -1
+            
+            new_phi = model_.update_phi(self,current_phi,i,sigma_prime[i])
+            # and calculate the contribution to the energy, which corresponds to the p_ratio from rbm.py
+            result = model_.p_ratio(self,i,sigma_prime[i],new_phi,current_phi) + result
             
         return result
     
@@ -104,11 +96,12 @@ class rydberg_ham:
         
         k = 0
         i = 0
-        
+        configs = (sigmas + 1)/2
+
         while k <= n_samples :
             out [k] = 0
             while i <= (self.n_sites-1) :
-                out [k] = (1/(self.n_sites-1)) * ((-1)^i) * (sigmas[k,i]-sigmas[k,i+1]) + out [k]
+                out [k] = (1/(2*(self.n_sites-1))) * ((-1)^i) * (configs[k,i]-configs[k,i+1]) + out [k]
                 i+=1
             k+=1
             
