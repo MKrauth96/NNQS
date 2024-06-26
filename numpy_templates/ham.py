@@ -7,12 +7,12 @@ class rydberg_ham:
         self.V = V
 
     def E1(self,sigma):
-    '''
-        Compute the diagonal energy of a sample sigma, see eq. 19 of the instructions
-        Input: (n_sites,) array = spin configuration
-        Output: (float) = <sigma|H|sigma> = E1(sigma)
-    '''
-    return ...
+        '''
+            Compute the diagonal energy of a sample sigma, see eq. 19 of the instructions
+            Input: (n_sites,) array = spin configuration
+            Output: (float) = <sigma|H|sigma> = E1(sigma)
+        '''
+        return ...
     
     def new_E1(self,current_E1,site_index,sigma)
         '''
