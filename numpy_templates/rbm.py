@@ -20,10 +20,10 @@ class RBM():
     def p_ratio(self,site_index,spin_value,new_phi,old_phi):
         '''
             Compute psi(sigma')/psi(sigma) = psi(phi')/psi(phi) where sigma' differs by a spin flip at site i = site_index
-            Input: (int) index of site which was flipped
-                   (int) value of spin after flipping
-                   (n_h,) array - updated phi_j after spin flip
-                   (n_h,) array - old phi_j before spin flip
+            Input: site_index (int) index of site which was flipped
+                   spin_value (int) value of spin after flipping
+                   new_phi (n_h,) array - updated phi_j after spin flip
+                   old_phi (n_h,) array - old phi_j before spin flip
             Output: (float)
             **Hint: The expression of the ratio can be simplified analytically 
                     as the sigmas only differ at a single site**
