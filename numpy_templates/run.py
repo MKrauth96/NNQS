@@ -10,6 +10,7 @@ from vmc import VMC
 from ham import rydberg_ham
 import Rydberg as ed
 import time
+import matplotlib.pyplot as plt
 
 #Functions
 def compute_mean(grads,Es,E_mean):
@@ -25,26 +26,55 @@ def initialize(n_v,n_h):
 
 def ed_results(n_v,delta,V):
     #ED results
-    ed_res=ed.Rydberg_ed(n_v,Delta,V) #TO DO: Change Rydberg_ed to only give energy
+    ed_res=ed.Rydberg_ed(n_v,delta,V) #TO DO: Change Rydberg_ed to only give energy
     ed_energy,ed_mag = ed_res[0]/n_v,ed_res[1]
-    return ed_energy
+    return ed_energy, ed_mag
 
-def training_loop(n_v,n_h,Delta,lr,n_samples,n_therm=0,V=10): #feel free to modify the function arguments as necessary
+def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-8,max_iterations = 100,evaluate_every=1): #feel free to modify the function arguments as necessary
     print("Training...")
     start = time.time()
     #Initialize
     ham=rydberg_ham(n_v,Delta,V)
-    rbm,mc,energies,energy_errs,mags,mag_errs=initialize(n_v,n_h)
+    real_e, real_mag = ed_results(n_v,delta,V)
+    rbm,vmc,energies,energy_errs,mags,mag_errs=initialize(n_v,n_h)
     converged=False
+    iteration = 0
     while not converged:
         #You should implement the training loop, making use of the functions in vmc_class.py, rbm_class.py and ham.py
         #energies, energy_errs,mags,mag_errs can be used to store the energies, order parameter and respective 
         #errors for each epoch
         #You may use the exact diagonalization energy from ed_results to verify convergence
+        
+        sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,n_therm,n_samples)
+        E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(n_samples)])
 
-    end=time.time()
+        e_mean = np.mean((E1+E2)/n_v)
+        E_diff = (E1+E2)/n_v-e_mean
+        
+        dlog_b, dlog_c = rbm.b_loggrad(sigma),rbm.c_loggrad(phi)
+        dlog_w = rbm.w_loggrad(sigma,dlog_c)
+
+        f_b, f_c, f_w = 2*np.mean(dlog_b*E_diff,0), 2*np.mean(dlog_c*E_diff,0), 2*np.mean(dlog_w*E_diff,0)
+
+        rbm.update_params(f_b,f_c,f_w,lr)
+
+        if iteration%evaluate_every==0:
+            mags.append(ham.o_param(sigma).mean())
+            mag_errs.append(real_mag-mags[-1])
+            energies.append(e_mean)
+            energy_errs.append(real_e-e_mean)
+
+        if (real_e-e_mean <= conv_crit):
+            converged=True
+        if iteration>=max_iterations:
+            print("Reached Maximum Iterations")
+            break
+        
+        iteration+=1
+
+    end = time.time()
     print("Done, time taken = {:.0f}s".format(end-start))
-    return ham,rbm,mc,energies,energy_errs,mags,mag_errs
+    return ham,rbm,vmc,energies,energy_errs,mags,mag_errs,iteration,real_e,real_mag
 
 def comp_expectation(rbm,ham,n_therm,n_samples):
     '''Compute the expectation values of energy and order parameter once rbm has been trained
@@ -55,10 +85,10 @@ def comp_expectation(rbm,ham,n_therm,n_samples):
     sigma,phi,E1,acc_rate = vmc_instance.gen_samples(rbm,ham,n_therm,n_samples)
     magnetization = np.mean(ham.o_param(sigma))
 
-    # let's say acc_rate == e2 meaning we ignore truncation to 1 then:
-    energy = np.mean(E1)+acc_rate
-    # if this is incorrect then we have to calculate E2 for each E1 afaik
+    E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(n_samples)])
 
+    energy = np.mean(E1+E2)
+    
     return energy, magnetization
 
 ############################

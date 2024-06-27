@@ -77,7 +77,7 @@ class RBM():
             Output: (Nsamples,n_v,n_h) array where out[k,i,j] is d(log(psi))/dw_ij for the k^th spin configuration
         '''
 
-        return samples*dcs
+        return np.expand_dims(samples,2)@np.expand_dims(dcs,1)
     
     def update_params(self,f_b,f_c,f_w,learning_rate):
         '''
