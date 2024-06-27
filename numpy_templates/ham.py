@@ -7,24 +7,24 @@ class rydberg_ham:
         self.V = V
 
     def E1(self,sigma):
-    '''
-        Compute the diagonal energy of a sample sigma, see eq. 15 of the instructions
-        It concerns the delta and V part of that Hamiltonian
-        Input: sigma - (n_sites) array = spin configuration
-        Output: E1 - (float) = <sigma|H|sigma> = E1(sigma)
-    '''
+        '''
+            Compute the diagonal energy of a sample sigma, see eq. 15 of the instructions
+            It concerns the delta and V part of that Hamiltonian
+            Input: sigma - (n_sites) array = spin configuration
+            Output: E1 - (float) = <sigma|H|sigma> = E1(sigma)
+        '''
     
-    # compute the first term: - Delta * sum(n_i)
-    term1 = - self.delta * np.sum(sigma)
-    
-    # compute the second term: V * sum(n_i * n_{i+1})
-    term2 = self.V * np.sum(sigma[:-1] * sigma[1:])
-    
-    # total diagonal energy
-    E1_ = term1 + term2
-    return E1_
-    
-    def new_E1(self,current_E1,site_index,sigma)
+        # compute the first term: - Delta * sum(n_i)
+        term1 = - self.delta * np.sum(sigma)
+        
+        # compute the second term: V * sum(n_i * n_{i+1})
+        term2 = self.V * np.sum(sigma[:-1] * sigma[1:])
+        
+        # total diagonal energy
+        E1_ = term1 + term2
+        return E1_
+        
+    def new_E1(self,current_E1,site_index,sigma):
         '''
             Compute the diagonal energy after flipping a spin new_E1 = current_E1 + sigma_i*local_field(i,sigma)
             Input: current_E1 - (float) current diagonal energy
