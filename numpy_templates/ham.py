@@ -14,7 +14,6 @@ class rydberg_ham:
             Output: E1 - (float) = <sigma|H|sigma> = E1(sigma)
         '''
     
-<<<<<<< HEAD
         # we want 0 and 1 values for the spin, not -1 and 1 so we switch them
         config = (sigma + 1)/2
     
@@ -25,15 +24,6 @@ class rydberg_ham:
         term2 = self.V * np.sum(config[:-1] * config[1:])
     
         # and add them up to the total diagonal energy
-=======
-        # compute the first term: - Delta * sum(n_i)
-        term1 = - self.delta * np.sum(sigma)
-        
-        # compute the second term: V * sum(n_i * n_{i+1})
-        term2 = self.V * np.sum(sigma[:-1] * sigma[1:])
-        
-        # total diagonal energy
->>>>>>> accb7525de4c43540d9d520d8623ea1c71f2a4f0
         E1_ = term1 + term2
         return E1_
     
