@@ -74,10 +74,10 @@ class rydberg_ham:
             # we flip the spin in one place at a time
             sigma_prime [i] *= -1
             
-            new_phi = model_.update_phi(self,current_phi,i,sigma_prime[i])
+            new_phi = model_.update_phi(current_phi,i,sigma_prime[i])
             # and calculate the contribution to the energy, which corresponds to the p_ratio from rbm.py
 
-            result = model_.p_ratio(self,i,sigma_prime[i],new_phi,current_phi) + result
+            result = model_.p_ratio(i,sigma_prime[i],new_phi,current_phi) + result
             
         return result
     
@@ -100,6 +100,6 @@ class rydberg_ham:
 
         alternating_ones = np.array([(-1)**j for j in range(n_sites-1)])
 
-        out = np.sum(alternating_ones*(configs[:,:-1]-configs[:,1:])/(n_sites-1),dim=1)
+        out = np.sum(alternating_ones*(configs[:,:-1]-configs[:,1:])/(n_sites-1),1)
             
         return out

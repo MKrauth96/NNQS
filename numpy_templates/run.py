@@ -48,23 +48,23 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-8,max_i
         sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,n_therm,n_samples)
         E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(n_samples)])
 
-        e_mean = np.mean((E1+E2)/n_v)
-        E_diff = (E1+E2)/n_v-e_mean
+        e_mean = np.mean((E1+E2))
+        E_diff = np.expand_dims((E1+E2)-e_mean,1)
         
         dlog_b, dlog_c = rbm.b_loggrad(sigma),rbm.c_loggrad(phi)
         dlog_w = rbm.w_loggrad(sigma,dlog_c)
 
-        f_b, f_c, f_w = 2*np.mean(dlog_b*E_diff,0), 2*np.mean(dlog_c*E_diff,0), 2*np.mean(dlog_w*E_diff,0)
+        f_b, f_c, f_w = 2*np.mean(dlog_b*E_diff,0), 2*np.mean(dlog_c*E_diff,0), 2*np.mean(dlog_w*np.expand_dims(E_diff,1),0)
 
         rbm.update_params(f_b,f_c,f_w,lr)
 
-        if iteration%evaluate_every==0:
+        if (iteration%evaluate_every)==0:
             mags.append(ham.o_param(sigma).mean())
             mag_errs.append(real_mag-mags[-1])
             energies.append(e_mean)
             energy_errs.append(real_e-e_mean)
 
-        if (real_e-e_mean <= conv_crit):
+        if (np.abs(real_e-e_mean) <= conv_crit):
             converged=True
         if iteration>=max_iterations:
             print("Reached Maximum Iterations")
@@ -81,7 +81,8 @@ def comp_expectation(rbm,ham,n_therm,n_samples):
     
     '''
     # Still missing: Expectation value of Energy
-    vmc_instance = VMC(rbm.nv)
+    real_e, real_mag = ed_results(rbm.n_v,ham.delta,ham.V)
+    vmc_instance = VMC(rbm.n_v)
     sigma,phi,E1,acc_rate = vmc_instance.gen_samples(rbm,ham,n_therm,n_samples)
     magnetization = np.mean(ham.o_param(sigma))
 
@@ -89,7 +90,7 @@ def comp_expectation(rbm,ham,n_therm,n_samples):
 
     energy = np.mean(E1+E2)
     
-    return energy, magnetization
+    return energy, energy - real_e, magnetization, magnetization - real_mag
 
 ############################
 #The below script optimizes the rbm for given hyperparameters and then computes the 
@@ -119,9 +120,22 @@ if __name__ == "__main__": #when running as script
         #Compute energy and order parameter expectation values after convergence
         final_energy,final_energy_err,final_mag,final_mag_err=comp_expectation(rbm,ham,n_therm,n_exp)
         #Save to file 
-        save_path = save_base+"/n_v={},Delta={:.3f}.npz".format(n_v,Delta)
+        save_base = "C:/Users/janis/Documents/nnqs/numpy_templates/first_test"
+        save_path = save_base + "/n_v={},Delta={:.3f}.npz".format(n_v,Delta)
         print("Saving to {}".format(save_path))
         np.savez(save_path,energies=energies,energy_errs=energy_errs,mags=mags,mag_errs=mag_errs,final_energy=final_energy,
                 final_energy_err=final_energy_err,final_mag=final_mag,final_mag_err=final_mag_err,ed_energy=ed_energy,ed_mag=ed_mag,Delta=Delta,n_v=n_v)
+        
+        plt.figure()
+        plt.plot(energies)
+        plt.title("Energies")
+        plt.xlabel("Iteration")
+        plt.ylabel("Energy")
+        plt.grid(True)
+
+        filename = os.path.basename(save_path).replace('.npz', '.png')
+        plot_save_path = os.path.join(save_base, filename)
+        plt.savefig(plot_save_path)
+        plt.close()
 
     print("Completed")
