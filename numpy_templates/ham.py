@@ -15,7 +15,7 @@ class rydberg_ham:
         '''
     
         # we want 0 and 1 values for the spin, not -1 and 1 so we switch them
-        config = (sigma + 1)/2
+        config = (np.array(sigma) + 1)/2
     
         # we compute the first term: - Delta * sum(n_i)
         term1 = - self.delta * np.sum(config)
@@ -27,7 +27,7 @@ class rydberg_ham:
         E1_ = term1 + term2
         return E1_
     
-    def new_E1(self,current_E1,site_index,sigma)
+    def new_E1(self,current_E1,site_index,sigma):
         '''
             Compute the diagonal energy after flipping a spin new_E1 = current_E1 + sigma_i*local_field(i,sigma)
             Input: current_E1 - (float) current diagonal energy
@@ -69,7 +69,7 @@ class rydberg_ham:
         result = 0
         
         for i in range(self.n_sites):
-            
+
             sigma_prime = sigma
             # we flip the spin in one place at a time
             sigma_prime [i] *= -1
@@ -95,7 +95,7 @@ class rydberg_ham:
             Output: (nsamples,) array where out[k] = 1/(2*(n_sites-1)) \sum_{i=0}^{n_sites-1} (-1)^i(sigma_i-sigma_i+1)
         '''
         
-        configs = (sigmas + 1)/2
+        configs = (np.array(sigmas) + 1)/2
         _,n_sites = sigmas.shape
 
         alternating_ones = np.array([(-1)**j for j in range(n_sites-1)])

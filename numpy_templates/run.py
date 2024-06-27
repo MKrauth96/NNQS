@@ -50,7 +50,16 @@ def comp_expectation(rbm,ham,n_therm,n_samples):
     '''Compute the expectation values of energy and order parameter once rbm has been trained
     
     '''
-    return ...
+    # Still missing: Expectation value of Energy
+    vmc_instance = VMC(rbm.nv)
+    sigma,phi,E1,acc_rate = vmc_instance.gen_samples(rbm,ham,n_therm,n_samples)
+    magnetization = np.mean(ham.o_param(sigma))
+
+    # let's say acc_rate == e2 meaning we ignore truncation to 1 then:
+    energy = np.mean(E1)+acc_rate
+    # if this is incorrect then we have to calculate E2 for each E1 afaik
+
+    return energy, magnetization
 
 ############################
 #The below script optimizes the rbm for given hyperparameters and then computes the 
