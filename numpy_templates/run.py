@@ -30,7 +30,7 @@ def ed_results(n_v,delta,V):
     ed_energy,ed_mag = ed_res[0]/n_v,ed_res[1]
     return ed_energy, ed_mag
 
-def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-8,max_iterations = 100,evaluate_every=1): #feel free to modify the function arguments as necessary
+def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-3,max_iterations = 10000,evaluate_every=1): #feel free to modify the function arguments as necessary
     print("Training...")
     start = time.time()
     #Initialize
@@ -48,23 +48,25 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-8,max_i
         sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,n_therm,n_samples)
         E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(n_samples)])
 
-        e_mean = np.mean((E1+E2))
-        E_diff = np.expand_dims((E1+E2)-e_mean,1)
+        Es = E1+E2
+        E_mean = np.mean(Es)
+        #E_diff = np.expand_dims((E1+E2)-e_mean,1)
         
         dlog_b, dlog_c = rbm.b_loggrad(sigma),rbm.c_loggrad(phi)
         dlog_w = rbm.w_loggrad(sigma,dlog_c)
 
-        f_b, f_c, f_w = 2*np.mean(dlog_b*E_diff,0), 2*np.mean(dlog_c*E_diff,0), 2*np.mean(dlog_w*np.expand_dims(E_diff,1),0)
+        #f_b, f_c, f_w = 2*np.mean(dlog_b*E_diff,0), 2*np.mean(dlog_c*E_diff,0), compute_mean(dlog_w,E1+E2,e_mean)#2*np.mean(np.expand_dims(E_diff,1)*dlog_w,0)
+        f_b, f_c, f_w = compute_mean(dlog_b,Es,E_mean),compute_mean(dlog_c,Es,E_mean),compute_mean(dlog_w,Es,E_mean)
 
         rbm.update_params(f_b,f_c,f_w,lr)
 
         if (iteration%evaluate_every)==0:
             mags.append(ham.o_param(sigma).mean())
             mag_errs.append(real_mag-mags[-1])
-            energies.append(e_mean)
-            energy_errs.append(real_e-e_mean)
+            energies.append(E_mean/ham.n_sites)
+            energy_errs.append(real_e-E_mean/ham.n_sites)
 
-        if (np.abs(real_e-e_mean) <= conv_crit):
+        if (np.abs(real_e-E_mean/ham.n_sites) <= conv_crit):
             converged=True
         if iteration>=max_iterations:
             print("Reached Maximum Iterations")
@@ -119,8 +121,9 @@ if __name__ == "__main__": #when running as script
         ham,rbm,mc,energies,energy_errs,mags,mag_errs,n_reset,ed_energy,ed_mag=training_loop(n_v,n_h,Delta,lr,n_samples,n_therm,V)
         #Compute energy and order parameter expectation values after convergence
         final_energy,final_energy_err,final_mag,final_mag_err=comp_expectation(rbm,ham,n_therm,n_exp)
-        #Save to file 
-        save_base = "C:/Users/janis/Documents/nnqs/numpy_templates/first_test"
+        #Save to file, if you want to specify it here make your own line and comment the others out
+        #save_base = "C:/Users/janis/Documents/nnqs/numpy_templates/first_test"
+        save_base = "C:/Users/janis/Documents/007/Studium/Master Physik/ai_lab/mnqs/numpy_templates/fixed_energy"
         save_path = save_base + "/n_v={},Delta={:.3f}.npz".format(n_v,Delta)
         print("Saving to {}".format(save_path))
         np.savez(save_path,energies=energies,energy_errs=energy_errs,mags=mags,mag_errs=mag_errs,final_energy=final_energy,

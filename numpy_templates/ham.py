@@ -70,14 +70,14 @@ class rydberg_ham:
         
         for i in range(self.n_sites):
 
-            sigma_prime = sigma
+            sigma_prime = np.copy(sigma)
             # we flip the spin in one place at a time
-            sigma_prime [i] *= -1
+            sigma_prime[i] *= -1
             
             new_phi = model_.update_phi(current_phi,i,sigma_prime[i])
             # and calculate the contribution to the energy, which corresponds to the p_ratio from rbm.py
 
-            result = model_.p_ratio(i,sigma_prime[i],new_phi,current_phi) + result
+            result -= model_.p_ratio(i,sigma_prime[i],new_phi,current_phi)
             
         return result
     
