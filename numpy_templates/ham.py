@@ -15,7 +15,7 @@ class rydberg_ham:
         '''
     
         # we want 0 and 1 values for the spin, not -1 and 1 so we switch them
-        config = (np.array(sigma) + 1)/2
+        config = (sigma + 1)/2
     
         # we compute the first term: - Delta * sum(n_i)
         term1 = - self.delta * np.sum(config)
@@ -72,7 +72,7 @@ class rydberg_ham:
 
             sigma_prime = sigma
             # we flip the spin in one place at a time
-            sigma_prime [i] *= -1
+            sigma_prime[i] *= -1
             
             new_phi = model_.update_phi(current_phi,i,sigma_prime[i])
             # and calculate the contribution to the energy, which corresponds to the p_ratio from rbm.py
@@ -95,7 +95,7 @@ class rydberg_ham:
             Output: (nsamples,) array where out[k] = 1/(2*(n_sites-1)) \sum_{i=0}^{n_sites-1} (-1)^i(sigma_i-sigma_i+1)
         '''
         
-        configs = (np.array(sigmas) + 1)/2
+        configs = (sigmas + 1)/2
         _,n_sites = sigmas.shape
 
         alternating_ones = np.array([(-1)**j for j in range(n_sites-1)])
