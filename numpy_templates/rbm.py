@@ -29,11 +29,7 @@ class RBM():
                     as the sigmas only differ at a single site**
         '''
 
-        print(np.exp(2*spin_value*self.b[site_index]))
-        print(np.prod(2*np.cosh(new_phi)/np.cosh(old_phi)))
-        print(old_phi)
-        print(new_phi)
-        return np.exp(2*spin_value*self.b[site_index])*np.prod(2*np.cosh(new_phi)/np.cosh(old_phi)) # should be correct signs now, i rechecked
+        return np.exp(2*spin_value*self.b[site_index])*np.prod(np.cosh(new_phi)/np.cosh(old_phi)) # should be correct signs now, i rechecked
     
     def init_phi(self,sigma):
         '''
