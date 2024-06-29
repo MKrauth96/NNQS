@@ -43,6 +43,8 @@ class RBM(nn.Module):
             Output: Nsamples vector where out[i]=log(Psi(samples[i,:])) given the current RBM params
         """
 
+        return torch.sum(b*sigmas,1) + torch.sum(2*log_cosh(c+torch.tensordot(sigmas,W,dims=([1],[0]))),1)
+
 
     def p_ratio(self, site_index, spin_value, new_phi, old_phi):
         """
@@ -54,6 +56,7 @@ class RBM(nn.Module):
                    (n_h,) array - old phi_j before spin flip
             Output: (float)
         """
+        return torch.exp(2*spin_value*self.b[site_index])*torch.prod(torch.cosh(new_phi)/torch.cosh(old_phi))
 
     def init_phi(self, sigma):
         """
@@ -62,6 +65,8 @@ class RBM(nn.Module):
             Input: (n_v,) array = sigma_i
             Output: (n_h,) array
         """
+
+        return self.c+self.W.T@sigma
 
     def update_phi(self, current_phi, site_index, site_value):
         """
@@ -72,6 +77,8 @@ class RBM(nn.Module):
                    site_value - (-1,1) new value of spin after flipping
             Output: (n_h,) array
         """
+
+        return current_phi + 2*self.W[site_index].T*site_value
 
 
 def log_cosh(x):

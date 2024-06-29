@@ -38,7 +38,7 @@ class VMC:
             sample_[j]*=-1 #flip spin
             new_phi = model_.update_phi(current_phi,j,sample_[j])
             p = (model_.p_ratio(j,sample_[j],new_phi,current_phi))**2
-            print(p)
+            
             if self.metropolis(p): #accept
                 current_phi = new_phi
                 current_E1 = ham_.new_E1(current_E1,j,sample_)

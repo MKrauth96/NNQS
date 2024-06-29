@@ -17,7 +17,19 @@ class rydberg_ham:
             Input: (n_sites,) array = spin configuration
             Output: (float) = <sigma|H|sigma>
         """
-        return ...
+        # we want 0 and 1 values for the spin, not -1 and 1 so we switch them
+        config = (sigma + 1)/2
+    
+        # we compute the first term: - Delta * sum(n_i)
+        term1 = - self.delta * torch.sum(config)
+    
+        # we compute the second term: V * sum(n_i * n_{i+1})
+        term2 = self.V * torch.sum(config[:-1] * config[1:])
+    
+        # and add them up to the total diagonal energy
+        E1_ = term1 + term2
+        return E1_
+        
 
     @torch.no_grad()
     def new_E1(self, current_E1, site_index, sigma):
@@ -60,10 +72,25 @@ class rydberg_ham:
                    current_phi - (n_h,) array of phi_i values
             Output: (float)
         """
+        result = 0
+
+        changing_vec = torch.ones((self.n_sites,))
+        changing_vec[-1]*=-1
+        
+        for i in range(self.n_sites):
+
+            changing_vec[[i,i-1]]*=-1
+            
+            new_phi = model_.update_phi(current_phi,i,sigma*changing_vec)
+            # and calculate the contribution to the energy, which corresponds to the p_ratio from rbm.py
+
+            result -= model_.p_ratio(i,sigma[i]*-1,new_phi,current_phi)
+            
+        return result
 
     @torch.no_grad()
     def E_total(self, E1_, E2_):
-        return E1_ + E2_
+        return (E1_ + E2_)/self.n_sites
 
     @torch.no_grad()
     def OP(self, samples):
@@ -73,4 +100,11 @@ class rydberg_ham:
             Input: samples - (n_samples, n_sites) array of spin configurations
             Output: (n_samples) array 
         """
-        return ...
+        configs = (samples + 1)/2
+        _,n_sites = samples.shape
+
+        alternating_ones = np.array([(-1)**j for j in range(n_sites-1)])
+
+        out = torch.sum(alternating_ones*(configs[:,:-1]-configs[:,1:])/(n_sites-1),1)
+            
+        return out

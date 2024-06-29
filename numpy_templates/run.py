@@ -30,7 +30,7 @@ def ed_results(n_v,delta,V):
     ed_energy,ed_mag = ed_res[0]/n_v,ed_res[1]
     return ed_energy, ed_mag
 
-def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-3,max_iterations = 10000,evaluate_every=1): #feel free to modify the function arguments as necessary
+def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-6,max_iterations = 400000,evaluate_every=10000): #feel free to modify the function arguments as necessary
     print("Training...")
     start = time.time()
     #Initialize
@@ -67,8 +67,16 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-3,max_i
             energy_errs.append(real_e-E_mean/ham.n_sites)
 
         if (np.abs(real_e-E_mean/ham.n_sites) <= conv_crit):
+            mags.append(ham.o_param(sigma).mean())
+            mag_errs.append(real_mag-mags[-1])
+            energies.append(E_mean/ham.n_sites)
+            energy_errs.append(real_e-E_mean/ham.n_sites)
             converged=True
         if iteration>=max_iterations:
+            mags.append(ham.o_param(sigma).mean())
+            mag_errs.append(real_mag-mags[-1])
+            energies.append(E_mean/ham.n_sites)
+            energy_errs.append(real_e-E_mean/ham.n_sites)
             print("Reached Maximum Iterations")
             break
         
@@ -122,18 +130,26 @@ if __name__ == "__main__": #when running as script
         #Compute energy and order parameter expectation values after convergence
         final_energy,final_energy_err,final_mag,final_mag_err=comp_expectation(rbm,ham,n_therm,n_exp)
         #Save to file, if you want to specify it here make your own line and comment the others out
-        #save_base = "C:/Users/janis/Documents/nnqs/numpy_templates/first_test"
-        save_base = "C:/Users/janis/Documents/007/Studium/Master Physik/ai_lab/mnqs/numpy_templates/fixed_energy"
+        save_base = "C:/Users/janis/Documents/nnqs/numpy_templates/more_sites"
+        #save_base = "C:/Users/janis/Documents/007/Studium/Master Physik/ai_lab/mnqs/numpy_templates/fixed_energy"
         save_path = save_base + "/n_v={},Delta={:.3f}.npz".format(n_v,Delta)
         print("Saving to {}".format(save_path))
         np.savez(save_path,energies=energies,energy_errs=energy_errs,mags=mags,mag_errs=mag_errs,final_energy=final_energy,
                 final_energy_err=final_energy_err,final_mag=final_mag,final_mag_err=final_mag_err,ed_energy=ed_energy,ed_mag=ed_mag,Delta=Delta,n_v=n_v)
         
         plt.figure()
+        plt.subplot(121)
         plt.plot(energies)
         plt.title("Energies")
         plt.xlabel("Iteration")
         plt.ylabel("Energy")
+        plt.grid(True)
+
+        plt.subplot(122)
+        plt.plot(energy_errs)
+        plt.title("Energy Diffs")
+        plt.xlabel("Iteration")
+        plt.ylabel("Energy Diff")
         plt.grid(True)
 
         filename = os.path.basename(save_path).replace('.npz', '.png')
