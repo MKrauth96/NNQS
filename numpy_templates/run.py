@@ -30,7 +30,7 @@ def ed_results(n_v,delta,V):
     ed_energy,ed_mag = ed_res[0]/n_v,ed_res[1]
     return ed_energy, ed_mag
 
-def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-6,max_iterations = 400000,evaluate_every=10000): #feel free to modify the function arguments as necessary
+def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=10,V=10,conv_crit=1e-3,max_iterations = 10000,evaluate_every=500): #feel free to modify the function arguments as necessary
     print("Training...")
     start = time.time()
     #Initialize
@@ -61,30 +61,47 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=0,V=10,conv_crit=1e-6,max_i
         rbm.update_params(f_b,f_c,f_w,lr)
 
         if (iteration%evaluate_every)==0:
+            
+            eval_sample_size=200
+            sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,20,eval_sample_size)
+            E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(eval_sample_size)])
+
+            Es = E1+E2
+            E_mean = np.mean(Es)
+
             mags.append(ham.o_param(sigma).mean())
             mag_errs.append(real_mag-mags[-1])
             energies.append(E_mean/ham.n_sites)
             energy_errs.append(real_e-E_mean/ham.n_sites)
 
-        if (np.abs(real_e-E_mean/ham.n_sites) <= conv_crit):
-            mags.append(ham.o_param(sigma).mean())
-            mag_errs.append(real_mag-mags[-1])
-            energies.append(E_mean/ham.n_sites)
-            energy_errs.append(real_e-E_mean/ham.n_sites)
-            converged=True
+            if (np.abs(real_e-E_mean/ham.n_sites) <= conv_crit):
+                converged=True
+
+            if iteration>=max_iterations-5:
+                print("Basically reached maximum iterations")
+                break
+        
         if iteration>=max_iterations:
+
+            eval_sample_size=200
+            sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,10,eval_sample_size)
+            E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(eval_sample_size)])
+
+            Es = E1+E2
+            E_mean = np.mean(Es)
+
             mags.append(ham.o_param(sigma).mean())
             mag_errs.append(real_mag-mags[-1])
             energies.append(E_mean/ham.n_sites)
             energy_errs.append(real_e-E_mean/ham.n_sites)
-            print("Reached Maximum Iterations")
+            print("Reached maximum iterations")
             break
         
         iteration+=1
 
     end = time.time()
     print("Done, time taken = {:.0f}s".format(end-start))
-    return ham,rbm,vmc,energies,energy_errs,mags,mag_errs,iteration,real_e,real_mag
+    return ham,rbm,vmc,energies,energy_errs,mags,mag_errs,iteration,real_e,real_mag, end-start
 
 def comp_expectation(rbm,ham,n_therm,n_samples):
     '''Compute the expectation values of energy and order parameter once rbm has been trained
@@ -98,7 +115,7 @@ def comp_expectation(rbm,ham,n_therm,n_samples):
 
     E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(n_samples)])
 
-    energy = np.mean(E1+E2)
+    energy = np.mean(E1+E2)/ham.n_sites
     
     return energy, energy - real_e, magnetization, magnetization - real_mag
 
@@ -107,54 +124,126 @@ def comp_expectation(rbm,ham,n_therm,n_samples):
 #energy and magnetization once converged, saving the results to a file
 if __name__ == "__main__": #when running as script
     #Process command line arguments, should be passed in order added below, i.e from terminal:
-    #python3 RydbergRBM_numpy.py n_v alpha lr n_samples save_base -D D1 D2 D3 ...
+    #python3 RydbergRBM_numpy.py n_v alpha lr n_samples n_therm max_iterations evaluate_every save_base -D D1 D2 D3 ...
     #D1,D2, ... are different delta values, the optimization will be run for all deltas specified
     parser = ap.ArgumentParser(description="Optimize RBM and calculate order parameter")
     parser.add_argument('n_v',type=int,help="Number of lattice sites/visible units")
     parser.add_argument('alpha',type=float,help="Number of hidden units = alpha*n_v")
     parser.add_argument('lr',type=float,help="Learning rate for SGD")
     parser.add_argument('n_samples',type=int,help="Number of samples to generate for each parameter set")
+    parser.add_argument('n_therm',type=int,help="Thermalization number before sampling")
+    parser.add_argument('max_iterations',type=int,help='The maximum number of iterations the network should train')
+    parser.add_argument('evaluate_every',type=int,help='Evaluate every evaluate_every iterations')
     parser.add_argument('save_base',help="Base name to which results are saved")
     parser.add_argument('-D',nargs="+",type=float,help="Delta_1 in Rydberg Hamiltonian",required=True)
 
     args = parser.parse_args()
-    n_v,alpha,lr,n_samples,save_base,Deltas=args.n_v,args.alpha,args.lr,args.n_samples,args.save_base,args.D
+    n_v,alpha,lr,n_samples,n_therm,max_iterations,evaluate_every,save_base,Deltas=args.n_v,args.alpha,args.lr,args.n_samples,args.n_therm,args.max_iterations,args.evaluate_every,args.save_base,args.D
     n_h = int(alpha*n_v)
-    n_therm=0
+    
     V=10
     n_exp = int(1e5) #number of samples to take after convergence
+
+    #Save to file, if you want to specify it here make your own line and comment the others out
+    #save_base = "C:/Users/janis/Documents/nnqs/numpy_templates/more_sites"
+    save_base = "C:/Users/janis/Documents/007/Studium/Master Physik/ai_lab/mnqs/numpy_templates/more_sites"
+
+    final_energies=[]
+    final_energy_errs = []
+    final_mags=[]
+    final_mag_errs=[]
+    training_times=[]
+
     for Delta in Deltas:
         print("Running for Delta = {}".format(Delta))
         #Optimize RBM for given parameter
-        ham,rbm,mc,energies,energy_errs,mags,mag_errs,n_reset,ed_energy,ed_mag=training_loop(n_v,n_h,Delta,lr,n_samples,n_therm,V)
+        ham,rbm,mc,energies,energy_errs,mags,mag_errs,n_reset,ed_energy,ed_mag,training_time=training_loop(n_v,n_h,Delta,lr,n_samples,n_therm,V,max_iterations=max_iterations,evaluate_every=evaluate_every)
         #Compute energy and order parameter expectation values after convergence
-        final_energy,final_energy_err,final_mag,final_mag_err=comp_expectation(rbm,ham,n_therm,n_exp)
-        #Save to file, if you want to specify it here make your own line and comment the others out
-        save_base = "C:/Users/janis/Documents/nnqs/numpy_templates/more_sites"
-        #save_base = "C:/Users/janis/Documents/007/Studium/Master Physik/ai_lab/mnqs/numpy_templates/fixed_energy"
-        save_path = save_base + "/n_v={},Delta={:.3f}.npz".format(n_v,Delta)
+        final_energy,final_energy_err,final_mag,final_mag_err=comp_expectation(rbm,ham,20,1000)
+        
+        save_path = save_base + "/n_v={},Delta={:.3f},alpha={},n_samples={},n_therm={},lr={:.6f}.npz".format(n_v,Delta,alpha,n_samples,n_therm,lr)
         print("Saving to {}".format(save_path))
         np.savez(save_path,energies=energies,energy_errs=energy_errs,mags=mags,mag_errs=mag_errs,final_energy=final_energy,
-                final_energy_err=final_energy_err,final_mag=final_mag,final_mag_err=final_mag_err,ed_energy=ed_energy,ed_mag=ed_mag,Delta=Delta,n_v=n_v)
-        
+                final_energy_err=final_energy_err,final_mag=final_mag,final_mag_err=final_mag_err,ed_energy=ed_energy,ed_mag=ed_mag,Delta=Delta,n_v=n_v,alpha=alpha,n_samples=n_samples,lr=lr,t_train=training_time)
+        final_energies.append(final_energy)
+        final_energy_errs.append(final_energy_err)
+        final_mags.append(final_mag)
+        final_mag_errs.append(final_mag_err)
+        training_times.append(training_time)
+
         plt.figure()
-        plt.subplot(121)
+        plt.subplot(221)
         plt.plot(energies)
-        plt.title("Energies")
-        plt.xlabel("Iteration")
-        plt.ylabel("Energy")
+        plt.title("Energy")
+        plt.xlabel("eval_step")
+        plt.ylabel("E")
         plt.grid(True)
 
-        plt.subplot(122)
-        plt.plot(energy_errs)
-        plt.title("Energy Diffs")
-        plt.xlabel("Iteration")
-        plt.ylabel("Energy Diff")
+        plt.subplot(222)
+        plt.plot(mags)
+        plt.title("Magnetization")
+        plt.xlabel("eval_step")
+        plt.ylabel("M")
         plt.grid(True)
+
+        plt.subplot(223)
+        plt.plot(energy_errs)
+        plt.title("Energy Error")
+        plt.xlabel("eval_step")
+        plt.ylabel("E_err")
+        plt.grid(True)
+
+        plt.subplot(224)
+        plt.plot(mag_errs)
+        plt.title("Magnetization Error")
+        plt.xlabel("eval_step")
+        plt.ylabel("M_err")
+        plt.grid(True)
+
+        plt.tight_layout()
+        plt.suptitle("Nv={},Delta={:.3f},alpha={},n_samples={},n_therm={},lr={:.6f}.npz".format(n_v,Delta,alpha,n_samples,n_therm,lr))
+        plt.subplots_adjust(top=0.85)
 
         filename = os.path.basename(save_path).replace('.npz', '.png')
         plot_save_path = os.path.join(save_base, filename)
         plt.savefig(plot_save_path)
         plt.close()
+
+    plt.figure()
+    plt.subplot(221)
+    plt.title("E_final vs Delta")
+    plt.plot(Deltas,final_energies)
+    plt.xlabel("Delta")
+    plt.ylabel("E")
+    plt.grid(True)
+
+    plt.subplot(222)
+    plt.title("M_final vs Delta")
+    plt.plot(Deltas,final_mags)
+    plt.xlabel("Delta")
+    plt.ylabel("M")
+    plt.grid(True)
+
+    plt.subplot(223)
+    plt.title("E_final_err vs Delta")
+    plt.plot(Deltas,final_energy_errs)
+    plt.xlabel("Delta")
+    plt.ylabel("E_err")
+    plt.grid(True)
+
+    plt.subplot(224)
+    plt.title("M_final_err vs Delta")
+    plt.plot(Deltas,final_mag_errs)
+    plt.xlabel("Delta")
+    plt.ylabel("M_err")
+    plt.grid(True)
+
+    plt.tight_layout()
+    plt.suptitle("Nv={},alpha={},n_samples={},n_therm={},lr={:.6f}.npz, t_train_total={}s".format(n_v,alpha,n_samples,n_therm,lr,sum(training_times)))
+    plt.subplots_adjust(top=0.6)
+
+    summary_plot_save_path = save_base + "/n_v={},alpha={},n_samples={},n_therm={},lr={:.6f}.png".format(n_v,alpha,n_samples,n_therm,lr)
+    plt.savefig(summary_plot_save_path)
+    plt.close()
 
     print("Completed")
