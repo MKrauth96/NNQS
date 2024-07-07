@@ -11,6 +11,7 @@ from ham import rydberg_ham
 import Rydberg as ed
 import time
 import matplotlib.pyplot as plt
+import math
 
 #Functions
 def compute_mean(grads,Es,E_mean):
@@ -39,12 +40,14 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=10,V=10,conv_crit=1e-3,max_
     rbm,vmc,energies,energy_errs,mags,mag_errs=initialize(n_v,n_h)
     converged=False
     iteration = 0
+    lrs = [lr,lr/10]
+    
     while not converged:
         #You should implement the training loop, making use of the functions in vmc_class.py, rbm_class.py and ham.py
         #energies, energy_errs,mags,mag_errs can be used to store the energies, order parameter and respective 
         #errors for each epoch
         #You may use the exact diagonalization energy from ed_results to verify convergence
-        
+        lr = lrs[0]#lrs[math.floor(1.6*iteration/(max_iterations+1))]
         sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,n_therm,n_samples)
         E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(n_samples)])
 
@@ -62,7 +65,7 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=10,V=10,conv_crit=1e-3,max_
 
         if (iteration%evaluate_every)==0:
             
-            eval_sample_size=200
+            eval_sample_size=50
             sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,20,eval_sample_size)
             E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(eval_sample_size)])
 
@@ -75,7 +78,7 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=10,V=10,conv_crit=1e-3,max_
             energy_errs.append(real_e-E_mean/ham.n_sites)
 
             if (np.abs(real_e-E_mean/ham.n_sites) <= conv_crit):
-                converged=True
+                converged=False
 
             if iteration>=max_iterations-5:
                 print("Basically reached maximum iterations")
@@ -83,7 +86,7 @@ def training_loop(n_v,n_h,delta,lr,n_samples,n_therm=10,V=10,conv_crit=1e-3,max_
         
         if iteration>=max_iterations:
 
-            eval_sample_size=200
+            eval_sample_size=50
             sigma,phi,E1,acc_rate = vmc.gen_samples(rbm,ham,10,eval_sample_size)
             E2 = np.array([ham.E2(sigma[i],rbm,phi[i]) for i in range(eval_sample_size)])
 
@@ -201,8 +204,8 @@ if __name__ == "__main__": #when running as script
         plt.grid(True)
 
         plt.tight_layout()
-        plt.suptitle("Nv={},Delta={:.3f},alpha={},n_samples={},n_therm={},lr={:.6f}.npz".format(n_v,Delta,alpha,n_samples,n_therm,lr))
-        plt.subplots_adjust(top=0.85)
+        #plt.suptitle("Nv={},Delta={:.3f},alpha={},n_samples={},n_therm={},lr={:.6f}.npz".format(n_v,Delta,alpha,n_samples,n_therm,lr))
+        #plt.subplots_adjust(top=0.85)
 
         filename = os.path.basename(save_path).replace('.npz', '.png')
         plot_save_path = os.path.join(save_base, filename)
